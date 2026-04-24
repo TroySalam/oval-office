@@ -2,12 +2,13 @@ import React, { useEffect } from "react";
 import { useLocation, useRoute } from "wouter";
 import { GameProvider, useGame } from "@/game/context";
 import type { ScenarioId } from "@/game/types";
-import Map from "@/components/Map";
+import USMap from "@/components/map/USMap";
 import BottomHUD from "@/components/BottomHUD";
 import TimeControls from "@/components/TimeControls";
 import MapModeSelector from "@/components/MapModeSelector";
 import SidePanelLauncher from "@/components/SidePanelLauncher";
 import StatePanel from "@/components/StatePanel";
+import CityPanel from "@/components/CityPanel";
 import EventModal from "@/components/EventModal";
 import MediaFeed from "@/components/MediaFeed";
 import StockTicker from "@/components/StockTicker";
@@ -18,6 +19,9 @@ import TradePanel from "@/components/TradePanel";
 import TechTreePanel from "@/components/TechTreePanel";
 import LobbyPanel from "@/components/LobbyPanel";
 import WinPanel from "@/components/WinPanel";
+import StockpilePanel from "@/components/StockpilePanel";
+import FactoriesPanel from "@/components/FactoriesPanel";
+import TradeDealsPanel from "@/components/TradeDealsPanel";
 import { Flag } from "lucide-react";
 
 function GameInner() {
@@ -69,6 +73,13 @@ function GameInner() {
           <div className="text-[10px] font-mono text-muted-foreground">
             APP <span className={state.approval > 50 ? "text-pos" : "text-neg"}>{state.approval.toFixed(0)}%</span>
           </div>
+          <div className="text-[10px] font-mono text-muted-foreground">
+            CASH <span className="text-gold font-bold">${state.cash.toFixed(0)}M</span>
+          </div>
+          <div className="text-[10px] font-mono text-muted-foreground">
+            FACT <span className="text-gold font-bold">{state.factories.filter(f=>f.status==="active").length}</span>
+            <span className="text-muted-foreground">/{state.factories.length}</span>
+          </div>
         </div>
       </header>
 
@@ -83,7 +94,7 @@ function GameInner() {
         {/* Center: map or active panel overlay */}
         <main className="flex-1 min-w-0 flex flex-col relative">
           <div className="flex-1 min-h-0 p-3">
-            <Map />
+            <USMap />
           </div>
 
           {/* Panel overlay (slides up from bottom when active) */}
@@ -96,6 +107,9 @@ function GameInner() {
               {activePanel === "tech" && <TechTreePanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
               {activePanel === "lobby" && <LobbyPanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
               {activePanel === "win" && <WinPanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
+              {activePanel === "stockpile" && <StockpilePanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
+              {activePanel === "factories" && <FactoriesPanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
+              {activePanel === "deals" && <TradeDealsPanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
             </div>
           )}
         </main>
@@ -113,6 +127,9 @@ function GameInner() {
 
       {/* State drawer */}
       {state.ui.selectedStateId && <StatePanel />}
+
+      {/* City drawer */}
+      {state.ui.selectedCityId && <CityPanel />}
 
       {/* Event modal */}
       <EventModal />

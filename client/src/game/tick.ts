@@ -4,6 +4,7 @@
 import type { GameState, StateData, Bill, GameEventOption, WinProgress } from "./types";
 import { maybeFireEvent } from "./events";
 import { generateHeadline } from "./media";
+import { runIndustryTick } from "./industry-tick";
 
 // Tunables (realistic enough to play, not strict macro model)
 const K = {
@@ -308,19 +309,44 @@ export function tick(g: GameState): GameState {
   const newEmissions = Math.max(0, g.emissions * (1 - 0.0005) - g.renewableShare * 0.5);
   const newRenewable = clamp(g.renewableShare + (g.budget.rAndD * 0.002) + 0.0005, 0, 1);
 
-  // 12. R&D progress
-  const rAndDMonthly = g.budget.totalSpending * g.budget.rAndD / 12 * 100; // convert to "units"
+  // 12. R&D progress — queued techs (up to 3), prereqs must be met.
+  //     Bonuses: Universities, National Labs, Supercomputers; Electronics exports.
+  const unlockedIds = new Set(g.tech.filter((t) => t.unlocked).map((t) => t.id));
+  let rAndDMult = 1;
+  if (unlockedIds.has("sci_1")) rAndDMult *= 1.10;
+  if (unlockedIds.has("sci_2")) rAndDMult *= 1.20;
+  if (unlockedIds.has("sci_3")) rAndDMult *= 1.30;
+  if (unlockedIds.has("sci_4")) rAndDMult *= 1.15;
+  if (unlockedIds.has("sci_5")) rAndDMult *= 1.50;
+  // Electronics export bonus: +1% per 100 electronics in stockpile
+  const elex = (g.stockpile?.electronics as number) || 0;
+  rAndDMult *= 1 + Math.min(0.5, elex / 10000);
+  const rAndDMonthly = g.budget.totalSpending * g.budget.rAndD / 12 * 100 * rAndDMult;
   let techs = g.tech.map((t) => ({ ...t }));
   let rAndDPool = g.rAndDProgress + rAndDMonthly;
-  // distribute progress evenly among not-unlocked techs (with prereqs met)
-  const available = techs.filter((t) => !t.unlocked && (!t.prereq || t.prereq.every((p) => techs.find((x) => x.id===p)?.unlocked)));
-  if (available.length > 0) {
-    const perTech = rAndDPool / available.length / 15; // scale
-    available.forEach((t) => {
+  // Research queue: up to 3 techs. If queue empty, default to first available.
+  let queue = [...(g.researchQueue || [])].filter((id) => {
+    const t = techs.find((x) => x.id === id);
+    if (!t || t.unlocked) return false;
+    if (t.prereq && !t.prereq.every((p) => techs.find((x) => x.id===p)?.unlocked)) return false;
+    return true;
+  });
+  if (queue.length === 0) {
+    const first = techs.find((t) => !t.unlocked && (!t.prereq || t.prereq.every((p) => techs.find((x) => x.id===p)?.unlocked)));
+    if (first) queue = [first.id];
+  }
+  if (queue.length > 0) {
+    // diminishing efficiency for parallel research
+    const efficiency = queue.length === 1 ? 1 : queue.length === 2 ? 0.70 : 0.50;
+    const perTech = (rAndDPool / queue.length) * efficiency / 10;
+    for (const id of queue) {
+      const t = techs.find((x) => x.id === id)!;
       t.progress = Math.min(t.cost, t.progress + perTech);
       if (t.progress >= t.cost) t.unlocked = true;
-    });
+    }
+    rAndDPool = 0;
   }
+  queue = queue.filter((id) => !techs.find((x) => x.id === id)?.unlocked);
 
   // 13. Events
   let newG: GameState = {
@@ -361,6 +387,7 @@ export function tick(g: GameState): GameState {
     }].slice(-200),
     tech: techs,
     rAndDProgress: rAndDPool,
+    researchQueue: queue,
     tickLog: [
       `${monthName(month)} ${year}: GDP $${newGdp.toFixed(2)}T | INF ${(newInflation*100).toFixed(1)}% | U ${(newUnemp*100).toFixed(1)}% | APP ${newApproval.toFixed(0)}%`,
       ...g.tickLog,
@@ -375,6 +402,9 @@ export function tick(g: GameState): GameState {
   // process bills
   newG = processBills(newG);
   newG = applyBillEffects(newG);
+
+  // run industry simulation (factories, stockpile, prices, trade deals)
+  newG = runIndustryTick(newG);
 
   // fire events
   const evt = maybeFireEvent(newG, 0.22);

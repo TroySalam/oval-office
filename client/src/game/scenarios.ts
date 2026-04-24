@@ -1,8 +1,77 @@
-import type { GameState, ScenarioId, Budget, DebtState, FederalReserve, WinProgress } from "./types";
+import type { GameState, ScenarioId, Budget, DebtState, FederalReserve, WinProgress, Partner } from "./types";
 import { buildStates } from "./states";
-import { buildTrade } from "./trade";
+import { buildTrade, PARTNER_RESOURCES } from "./trade";
 import { buildTech } from "./tech";
 import { buildLobbies } from "./lobbying";
+import { emptyStockpile, computeAllPrices, ALL_RESOURCES, FACTORY_RECIPES, type FactoryInstance, type FactoryType } from "./industry";
+import { CITIES_BY_STATE } from "@/data/cities";
+
+function pickCity(state: string, nameMatch?: string) {
+  const pool = CITIES_BY_STATE[state] || [];
+  if (nameMatch) {
+    const m = pool.find((c) => c.name.toLowerCase().startsWith(nameMatch.toLowerCase()));
+    if (m) return m;
+  }
+  return pool[0];
+}
+
+// Pre-placed factories for the starting 2024 scenario (25 across states).
+const PRE_BUILT: Array<{ state: string; city?: string; type: FactoryType }> = [
+  // TX — oil heartland + electronics + aircraft
+  { state: "TX", city: "Houston", type: "refinery" },
+  { state: "TX", city: "Houston", type: "refinery" },
+  { state: "TX", city: "Houston", type: "refinery" },
+  { state: "TX", city: "Houston", type: "munitions" },
+  { state: "TX", city: "Austin",  type: "electronics" },
+  { state: "TX", city: "Dallas",  type: "aircraft" },
+  // CA
+  { state: "CA", city: "San Francisco", type: "electronics" },
+  { state: "CA", city: "San Jose",      type: "electronics" },
+  { state: "CA", city: "Los Angeles",   type: "civilian" },
+  { state: "CA", city: "Los Angeles",   type: "aircraft" },
+  // OH — rust belt
+  { state: "OH", city: "Cleveland", type: "steel" },
+  { state: "OH", city: "Cleveland", type: "steel" },
+  { state: "OH", city: "Columbus",  type: "motor" },
+  // MI
+  { state: "MI", city: "Detroit", type: "motor" },
+  { state: "MI", city: "Detroit", type: "motor" },
+  { state: "MI", city: "Grand Rapids", type: "steel" },
+  // PA
+  { state: "PA", city: "Pittsburgh", type: "steel" },
+  { state: "PA", city: "Philadelphia", type: "munitions" },
+  // WA
+  { state: "WA", city: "Seattle", type: "aircraft" },
+  { state: "WA", city: "Seattle", type: "electronics" },
+  // FL
+  { state: "FL", city: "Tampa",        type: "fertilizer" },
+  { state: "FL", city: "Jacksonville", type: "civilian" },
+  // NY
+  { state: "NY", city: "New York", type: "electronics" },
+  { state: "NY", city: "New York", type: "civilian" },
+  // IL
+  { state: "IL", city: "Chicago", type: "steel" },
+  { state: "IL", city: "Chicago", type: "motor" },
+  // GA
+  { state: "GA", city: "Atlanta", type: "civilian" },
+  { state: "GA", city: "Atlanta", type: "aircraft" },
+];
+
+function buildInitialFactories(): FactoryInstance[] {
+  return PRE_BUILT.map((p, i) => {
+    const c = pickCity(p.state, p.city);
+    if (!c) return null;
+    return {
+      id: `f-${i}-${p.state}-${p.type}`,
+      type: p.type,
+      cityId: c.id,
+      state: p.state,
+      status: "active" as const,
+      monthsRemaining: 0,
+      productivity: 1,
+    };
+  }).filter(Boolean) as FactoryInstance[];
+}
 
 function makeBudget(year: number): Budget {
   return {
@@ -137,9 +206,42 @@ export function createInitialState(scenario: ScenarioId): GameState {
     ],
     stockHistory: [],
 
-    tech: buildTech(),
+    tech: buildTech() as any,
     rAndDProgress: 0,
+    researchQueue: [],
     projects: [],
+
+    // ---- Industry ----
+    factories: buildInitialFactories(),
+    stockpile: (() => {
+      const sp = emptyStockpile();
+      // moderate starting reserves
+      sp.iron = 200; sp.coal = 300; sp.oil = 250; sp.copper = 120; sp.gold = 30;
+      sp.phosphate = 150; sp.aluminum = 120; sp.titanium = 40; sp.tungsten = 30; sp.uranium = 25;
+      sp.steel = 180; sp.motor_parts = 100; sp.electronics = 220; sp.fertilizer = 120;
+      sp.aircraft_parts = 30; sp.consumer_goods = 400; sp.refined_fuel = 200;
+      sp.munitions = 80; sp.enriched_uranium = 5; sp.electricity = 400;
+      return sp;
+    })(),
+    stockpileDelta: emptyStockpile(),
+    resourcePrices: (() => {
+      const sp = emptyStockpile();
+      Object.assign(sp, { iron: 200, coal: 300, oil: 250, copper: 120, gold: 30,
+        phosphate: 150, aluminum: 120, titanium: 40, tungsten: 30, uranium: 25,
+        steel: 180, motor_parts: 100, electronics: 220, fertilizer: 120,
+        aircraft_parts: 30, consumer_goods: 400, refined_fuel: 200,
+        munitions: 80, enriched_uranium: 5, electricity: 400 });
+      return computeAllPrices(sp);
+    })(),
+    cash: 600,  // $M seed cash for building
+    partnerStockpile: (() => {
+      const out: Record<Partner, Partial<Record<string, number>>> = {} as any;
+      (Object.keys(PARTNER_RESOURCES) as Partner[]).forEach((p) => {
+        out[p] = { ...PARTNER_RESOURCES[p] };
+      });
+      return out;
+    })(),
+    tradeDeals: [],
 
     winConditions: WIN_LABELS.map((w) => ({ ...w })),
     gameOver: null,

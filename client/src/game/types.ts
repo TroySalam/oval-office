@@ -26,7 +26,9 @@ export type MapMode =
   | "trade_flow"
   | "crime"
   | "approval"
-  | "emissions";
+  | "emissions"
+  | "factories"
+  | "resources";
 
 export type ScenarioId = "2008" | "2020" | "2024" | "2030";
 
@@ -107,7 +109,7 @@ export interface Good {
   currentPrice: number;
 }
 
-export type Partner = "china" | "eu" | "mexico" | "canada" | "japan" | "india" | "brazil";
+export type Partner = "china" | "eu" | "mexico" | "canada" | "japan" | "india" | "brazil" | "middle_east";
 
 export interface TradeState {
   goods: Record<GoodId, Good>;
@@ -115,6 +117,17 @@ export interface TradeState {
   categoryTariffs: Partial<Record<Good["category"], number>>;
   relations: Record<Partner, number>; // 0..100
   tradeBalance: number; // $ trillions / year
+}
+
+export interface TradeDeal {
+  id: string;
+  partner: Partner;
+  resource: string;       // ResourceId from industry.ts
+  direction: "sell" | "buy";
+  quantityPerMonth: number;
+  durationMonths: number;
+  monthsRemaining: number;
+  pricePerUnit: number;
 }
 
 export interface Bill {
@@ -279,7 +292,19 @@ export interface GameState {
   // tech & projects
   tech: TechNode[];
   rAndDProgress: number;  // global R&D pool this month
+  researchQueue: string[]; // tech ids being researched (max 3)
   projects: Project[];
+
+  // RoN-style industry
+  factories: import("./industry").FactoryInstance[];
+  stockpile: import("./industry").Stockpile;
+  stockpileDelta: import("./industry").Stockpile; // last-tick delta per resource
+  resourcePrices: Record<string, number>;          // current unit price
+  cash: number;                                    // $M liquid (used for factory builds, market ops)
+
+  // Global trade deals & partner stockpiles
+  partnerStockpile: Record<Partner, Partial<Record<string, number>>>;
+  tradeDeals: TradeDeal[];
 
   // win/loss
   winConditions: WinProgress[];

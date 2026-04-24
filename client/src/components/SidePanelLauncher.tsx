@@ -1,8 +1,11 @@
 import React from "react";
 import { useGame } from "@/game/context";
-import { Landmark, DollarSign, Gavel, Globe, FlaskConical, Users, Trophy, LogOut } from "lucide-react";
+import { Landmark, DollarSign, Gavel, Globe, FlaskConical, Users, Trophy, LogOut, Warehouse, Factory, Handshake } from "lucide-react";
 
 const ITEMS: { id: any; label: string; icon: React.ReactNode }[] = [
+  { id: "stockpile", label: "Stockpile", icon: <Warehouse size={14}/> },
+  { id: "factories", label: "Factories", icon: <Factory size={14}/> },
+  { id: "deals", label: "Deals", icon: <Handshake size={14}/> },
   { id: "fed", label: "Fed",    icon: <Landmark size={14}/> },
   { id: "budget", label: "Budget", icon: <DollarSign size={14}/> },
   { id: "laws", label: "Laws",  icon: <Gavel size={14}/> },

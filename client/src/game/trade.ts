@@ -28,11 +28,11 @@ export function buildTrade(): TradeState {
   GOODS.forEach((g) => (goodsMap[g.id] = { ...g }));
   const tariffs: Record<Partner, number> = {
     china: 0.15, eu: 0.04, mexico: 0.02, canada: 0.02,
-    japan: 0.03, india: 0.05, brazil: 0.04,
+    japan: 0.03, india: 0.05, brazil: 0.04, middle_east: 0.06,
   };
   const relations: Record<Partner, number> = {
     china: 35, eu: 80, mexico: 75, canada: 88,
-    japan: 82, india: 70, brazil: 65,
+    japan: 82, india: 70, brazil: 65, middle_east: 55,
   };
   return {
     goods: goodsMap as Record<GoodId, Good>,
@@ -51,7 +51,20 @@ export const PARTNERS: { id: Partner; name: string; flag: string }[] = [
   { id: "japan", name: "Japan", flag: "🇯🇵" },
   { id: "india", name: "India", flag: "🇮🇳" },
   { id: "brazil", name: "Brazil", flag: "🇧🇷" },
+  { id: "middle_east", name: "Middle East", flag: "🛢" },
 ];
+
+// Per-partner stockpile for resources the partner can sell. Numbers = units available.
+export const PARTNER_RESOURCES: Record<Partner, Partial<Record<string, number>>> = {
+  china:       { electronics: 500, motor_parts: 300, steel: 200, aluminum: 150, consumer_goods: 900 },
+  eu:          { aircraft_parts: 80, motor_parts: 180, electronics: 200, consumer_goods: 400 },
+  mexico:      { oil: 180, consumer_goods: 500, motor_parts: 120, copper: 80 },
+  canada:      { oil: 300, aluminum: 200, iron: 80, refined_fuel: 150 },
+  japan:       { electronics: 400, motor_parts: 350, aircraft_parts: 50, steel: 120 },
+  india:       { consumer_goods: 600, electronics: 120, fertilizer: 250, steel: 80 },
+  brazil:      { iron: 400, aluminum: 150, coal: 120, fertilizer: 80 },
+  middle_east: { oil: 900, refined_fuel: 450, uranium: 20, gold: 15 },
+};
 
 export const TRADE_NODES = [
   { id: "port_la", name: "Port of LA", state: "CA", throughput: 0.22 },

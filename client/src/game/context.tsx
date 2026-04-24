@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useReducer, useEffect, useRef, useCallback } from "react";
-import type { GameState, ScenarioId, Bill, GameEvent, GameEventOption, MapMode } from "./types";
+import type { GameState, ScenarioId, Bill, GameEvent, GameEventOption, MapMode, TradeDeal } from "./types";
 import { createInitialState } from "./scenarios";
 import { tick, applyEventEffects, tryPassBill } from "./tick";
 import { getBillTemplates } from "./congress";
+import { tryBuildFactory, internalSell, internalBuy, createTradeDeal, cancelTradeDeal } from "./industry-tick";
+import type { FactoryType, ResourceId } from "./industry";
 
 type Action =
   | { type: "SET_SCENARIO"; scenario: ScenarioId }
@@ -19,15 +21,23 @@ type Action =
   | { type: "RESOLVE_EVENT"; eventId: string; option: GameEventOption }
   | { type: "SET_MAP_MODE"; mode: MapMode }
   | { type: "SELECT_STATE"; stateId: string | null }
+  | { type: "SELECT_CITY"; cityId: string | null }
   | { type: "CLOSE_PANEL"; panel: string | null }
   | { type: "SET_PANEL"; panel: string | null }
+  | { type: "BUILD_FACTORY"; cityId: string; state: string; factoryType: FactoryType }
+  | { type: "SELL_RESOURCE"; resource: ResourceId; qty: number }
+  | { type: "BUY_RESOURCE"; resource: ResourceId; qty: number }
+  | { type: "NEW_TRADE_DEAL"; deal: Omit<TradeDeal, "id" | "monthsRemaining"> }
+  | { type: "CANCEL_TRADE_DEAL"; id: string }
+  | { type: "SET_RESEARCH_QUEUE"; queue: string[] }
   | { type: "RESET"; scenario: ScenarioId }
   | { type: "RETIRE" };
 
 interface UIState {
   mapMode: MapMode;
   selectedStateId: string | null;
-  activePanel: null | "fed" | "budget" | "trade" | "laws" | "tech" | "lobby" | "cabinet" | "win";
+  selectedCityId: string | null;
+  activePanel: null | "fed" | "budget" | "trade" | "laws" | "tech" | "lobby" | "cabinet" | "win" | "stockpile" | "factories" | "research" | "deals";
 }
 
 interface FullState extends GameState {
@@ -37,6 +47,7 @@ interface FullState extends GameState {
 const initialUI: UIState = {
   mapMode: "political",
   selectedStateId: null,
+  selectedCityId: null,
   activePanel: null,
 };
 
@@ -100,10 +111,34 @@ function reducer(state: FullState, action: Action): FullState {
       return { ...state, ui: { ...state.ui, mapMode: action.mode } };
     case "SELECT_STATE":
       return { ...state, ui: { ...state.ui, selectedStateId: action.stateId } };
+    case "SELECT_CITY":
+      return { ...state, ui: { ...state.ui, selectedCityId: action.cityId } };
     case "SET_PANEL":
       return { ...state, ui: { ...state.ui, activePanel: action.panel as any } };
     case "CLOSE_PANEL":
-      return { ...state, ui: { ...state.ui, activePanel: null, selectedStateId: null } };
+      return { ...state, ui: { ...state.ui, activePanel: null, selectedStateId: null, selectedCityId: null } };
+    case "BUILD_FACTORY": {
+      const ng = tryBuildFactory(state, action.cityId, action.state, action.factoryType);
+      return { ...ng, ui: state.ui };
+    }
+    case "SELL_RESOURCE": {
+      const ng = internalSell(state, action.resource, action.qty);
+      return { ...ng, ui: state.ui };
+    }
+    case "BUY_RESOURCE": {
+      const ng = internalBuy(state, action.resource, action.qty);
+      return { ...ng, ui: state.ui };
+    }
+    case "NEW_TRADE_DEAL": {
+      const ng = createTradeDeal(state, action.deal);
+      return { ...ng, ui: state.ui };
+    }
+    case "CANCEL_TRADE_DEAL": {
+      const ng = cancelTradeDeal(state, action.id);
+      return { ...ng, ui: state.ui };
+    }
+    case "SET_RESEARCH_QUEUE":
+      return { ...state, researchQueue: action.queue.slice(0, 3) };
     case "RETIRE":
       return { ...state, gameOver: { outcome: "retired", reason: "Stepped down from office." } };
     default:
