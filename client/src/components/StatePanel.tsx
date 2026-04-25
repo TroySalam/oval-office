@@ -12,7 +12,7 @@ export default function StatePanel() {
   s.pops.forEach((p) => { popsByProf[p.profession] = (popsByProf[p.profession] || 0) + p.size; });
 
   return (
-    <div className="fixed right-0 top-0 bottom-0 w-[380px] bg-panel border-l border-panel shadow-2xl z-40 overflow-y-auto" data-testid="state-panel">
+    <div className="fixed right-0 top-0 bottom-0 w-full sm:w-[380px] max-w-full bg-panel border-l border-panel shadow-2xl z-50 overflow-y-auto" data-testid="state-panel">
       <div className="p-4 space-y-4">
         <div className="flex items-start justify-between">
           <div>

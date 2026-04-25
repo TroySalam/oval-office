@@ -233,36 +233,46 @@ export default function USMap() {
             {projCities.map((c) => {
               const r = cityRadius(c.population);
               const built = factoriesByCity.get(c.id) || 0;
-              const remaining = Math.max(0, c.buildSlots - built);
               const fill = cityFill(built, c.buildSlots);
               const selected = selectedCityId === c.id;
+              const onSelect = (e: React.SyntheticEvent) => {
+                e.stopPropagation();
+                dispatch({ type: "SELECT_CITY", cityId: c.id });
+              };
               return (
-                <circle
-                  key={c.id}
-                  cx={c.x}
-                  cy={c.y}
-                  r={selected ? r + 1.5 : r}
-                  fill={fill}
-                  fillOpacity={0.9}
-                  stroke={selected ? "#f59e0b" : "#0a0e1a"}
-                  strokeWidth={selected ? 2 : 1}
-                  className="cursor-pointer transition-[r,stroke] duration-150 hover:stroke-white"
-                  data-testid={`city-${c.id}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    dispatch({ type: "SELECT_CITY", cityId: c.id });
-                  }}
-                  onMouseMove={(e) => {
-                    const rect = containerRef.current?.getBoundingClientRect();
-                    if (!rect) return;
-                    setHover({
-                      x: e.clientX - rect.left + 12,
-                      y: e.clientY - rect.top + 12,
-                      text: `${c.name}, ${c.state} — Pop ${(c.population / 1000).toFixed(0)}K · Slots ${built}/${c.buildSlots}`,
-                    });
-                  }}
-                  onMouseLeave={() => setHover(null)}
-                />
+                <g key={c.id} className="cursor-pointer" onClick={onSelect} onTouchEnd={onSelect}>
+                  {/* Invisible larger hit-target for touch (min ~12px radius for fingers) */}
+                  <circle
+                    cx={c.x}
+                    cy={c.y}
+                    r={Math.max(r + 6, 12)}
+                    fill="transparent"
+                    style={{ pointerEvents: "all" }}
+                    data-testid={`city-hit-${c.id}`}
+                  />
+                  {/* Visible dot */}
+                  <circle
+                    cx={c.x}
+                    cy={c.y}
+                    r={selected ? r + 1.5 : r}
+                    fill={fill}
+                    fillOpacity={0.9}
+                    stroke={selected ? "#f59e0b" : "#0a0e1a"}
+                    strokeWidth={selected ? 2 : 1}
+                    className="transition-[r,stroke] duration-150 hover:stroke-white pointer-events-none"
+                    data-testid={`city-${c.id}`}
+                    onMouseMove={(e) => {
+                      const rect = containerRef.current?.getBoundingClientRect();
+                      if (!rect) return;
+                      setHover({
+                        x: e.clientX - rect.left + 12,
+                        y: e.clientY - rect.top + 12,
+                        text: `${c.name}, ${c.state} — Pop ${(c.population / 1000).toFixed(0)}K · Slots ${built}/${c.buildSlots}`,
+                      });
+                    }}
+                    onMouseLeave={() => setHover(null)}
+                  />
+                </g>
               );
             })}
           </g>

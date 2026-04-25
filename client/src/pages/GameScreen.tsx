@@ -1,5 +1,6 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, useRoute } from "wouter";
+import { Menu, X, BarChart3 } from "lucide-react";
 import { GameProvider, useGame } from "@/game/context";
 import type { ScenarioId } from "@/game/types";
 import USMap from "@/components/map/USMap";
@@ -55,51 +56,105 @@ function GameInner() {
   }, [state]);
 
   const activePanel = state.ui.activePanel;
+  const [mobileNav, setMobileNav] = useState<"none" | "left" | "right">("none");
+
+  // Auto-close mobile drawers when a panel opens (so it shows full-width)
+  useEffect(() => {
+    if (activePanel) setMobileNav("none");
+  }, [activePanel]);
 
   return (
-    <div className="h-full w-full flex flex-col bg-background overflow-hidden">
+    <div className="min-h-screen lg:h-full w-full flex flex-col bg-background lg:overflow-hidden">
       {/* Top Bar */}
-      <header className="h-12 shrink-0 bg-panel-darker border-b border-panel flex items-center justify-between px-4 gap-4">
-        <div className="flex items-center gap-3">
-          <Flag size={16} className="text-gold"/>
+      <header className="h-12 shrink-0 bg-panel-darker border-b border-panel flex items-center justify-between px-2 sm:px-4 gap-2 sm:gap-4">
+        <div className="flex items-center gap-2 min-w-0">
+          {/* Mobile menu toggle (left sidebar) */}
+          <button
+            type="button"
+            aria-label="Toggle menu"
+            className="lg:hidden p-2 -ml-1 rounded hover:bg-panel active:bg-panel/80"
+            onClick={() => setMobileNav(mobileNav === "left" ? "none" : "left")}
+            data-testid="mobile-menu"
+          >
+            {mobileNav === "left" ? <X size={18} /> : <Menu size={18} />}
+          </button>
+          <Flag size={16} className="text-gold shrink-0"/>
           <div className="text-sm font-bold tracking-tight">OVAL/OFFICE</div>
-          <div className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">{state.scenario} Scenario</div>
+          <div className="hidden sm:block text-[10px] font-mono uppercase tracking-widest text-muted-foreground">{state.scenario} Scenario</div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2 sm:gap-4">
           <TimeControls />
-          <div className="text-[10px] font-mono text-muted-foreground">
+          {/* Stats: hide some on small screens */}
+          <div className="hidden sm:block text-[10px] font-mono text-muted-foreground">
             PC <span className="text-gold font-bold">{state.politicalCapital.toFixed(0)}</span>
           </div>
-          <div className="text-[10px] font-mono text-muted-foreground">
+          <div className="hidden sm:block text-[10px] font-mono text-muted-foreground">
             APP <span className={state.approval > 50 ? "text-pos" : "text-neg"}>{state.approval.toFixed(0)}%</span>
           </div>
           <div className="text-[10px] font-mono text-muted-foreground">
             CASH <span className="text-gold font-bold">${state.cash.toFixed(0)}M</span>
           </div>
-          <div className="text-[10px] font-mono text-muted-foreground">
+          <div className="hidden sm:block text-[10px] font-mono text-muted-foreground">
             FACT <span className="text-gold font-bold">{state.factories.filter(f=>f.status==="active").length}</span>
             <span className="text-muted-foreground">/{state.factories.length}</span>
           </div>
+          {/* Mobile right-drawer toggle (feed/ticker) */}
+          <button
+            type="button"
+            aria-label="Toggle feed"
+            className="lg:hidden p-2 -mr-1 rounded hover:bg-panel active:bg-panel/80"
+            onClick={() => setMobileNav(mobileNav === "right" ? "none" : "right")}
+            data-testid="mobile-feed"
+          >
+            {mobileNav === "right" ? <X size={18} /> : <BarChart3 size={18} />}
+          </button>
         </div>
       </header>
 
-      {/* Main 3-column layout */}
-      <div className="flex-1 flex min-h-0">
-        {/* Left column */}
-        <aside className="w-48 shrink-0 border-r border-panel bg-panel-darker p-3 flex flex-col gap-4 overflow-y-auto">
+      {/* Main layout: 3-column on desktop, stacked on mobile */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-0">
+        {/* Left column - desktop static, mobile slide-in drawer */}
+        <aside
+          className={`
+            ${mobileNav === "left" ? "flex" : "hidden"} lg:flex
+            fixed lg:relative inset-y-12 left-0 z-30 lg:z-auto
+            w-64 lg:w-48 shrink-0
+            border-r border-panel bg-panel-darker
+            p-3 flex-col gap-4 overflow-y-auto
+            shadow-2xl lg:shadow-none
+          `}
+        >
           <MapModeSelector />
           <SidePanelLauncher />
         </aside>
 
+        {/* Backdrop for mobile drawers */}
+        {mobileNav !== "none" && (
+          <div
+            className="lg:hidden fixed inset-0 top-12 bg-black/60 z-20"
+            onClick={() => setMobileNav("none")}
+          />
+        )}
+
         {/* Center: map or active panel overlay */}
         <main className="flex-1 min-w-0 flex flex-col relative">
-          <div className="flex-1 min-h-0 p-3">
-            <USMap />
+          {/* Map: fixed aspect on mobile so it isn't cramped, fills space on desktop */}
+          <div className="p-2 sm:p-3" style={{ minHeight: "60vh" }}>
+            <div className="h-[60vh] lg:h-full w-full">
+              <USMap />
+            </div>
           </div>
 
-          {/* Panel overlay (slides up from bottom when active) */}
+          {/* Mobile-only: stack feed/ticker/log below the map (also accessible via right drawer button) */}
+          <div className="lg:hidden px-2 pb-2 flex flex-col gap-3">
+            <MediaFeed />
+            <StockTicker />
+            <TickLog />
+          </div>
+
+          {/* Panel overlay */}
           {activePanel && (
-            <div className="absolute top-3 left-3 right-3 bottom-3 bg-panel border border-panel rounded-lg shadow-2xl flex flex-col overflow-hidden z-20" data-testid={`active-panel-${activePanel}`}>
+            <div className="fixed lg:absolute top-12 lg:top-3 left-0 lg:left-3 right-0 lg:right-3 bottom-0 lg:bottom-3 bg-panel border border-panel lg:rounded-lg shadow-2xl flex flex-col overflow-hidden z-40" data-testid={`active-panel-${activePanel}`}>
               {activePanel === "fed" && <FedPanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
               {activePanel === "budget" && <BudgetPanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
               {activePanel === "laws" && <LegislationPanel onClose={() => dispatch({ type: "SET_PANEL", panel: null })} />}
@@ -114,8 +169,17 @@ function GameInner() {
           )}
         </main>
 
-        {/* Right column */}
-        <aside className="w-64 shrink-0 border-l border-panel bg-panel-darker p-3 flex flex-col gap-3 overflow-y-auto">
+        {/* Right column - desktop static, mobile slide-in drawer */}
+        <aside
+          className={`
+            ${mobileNav === "right" ? "flex" : "hidden"} lg:flex
+            fixed lg:relative inset-y-12 right-0 z-30 lg:z-auto
+            w-72 lg:w-64 shrink-0
+            border-l border-panel bg-panel-darker
+            p-3 flex-col gap-3 overflow-y-auto
+            shadow-2xl lg:shadow-none
+          `}
+        >
           <MediaFeed />
           <StockTicker />
           <TickLog />

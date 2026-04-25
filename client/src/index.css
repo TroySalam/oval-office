@@ -122,12 +122,24 @@
   }
   html, body, #root {
     @apply bg-background text-foreground;
-    height: 100%;
-    overflow: hidden;
+    min-height: 100%;
+  }
+  /* Desktop: lock to viewport so the HOI4-style layout fits. Mobile: allow page scroll. */
+  @media (min-width: 1024px) {
+    html, body, #root {
+      height: 100%;
+      overflow: hidden;
+    }
   }
   body {
     @apply font-sans antialiased;
     font-feature-settings: "ss01", "cv11";
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  /* Force touch handling on the map/cities so taps work on iOS/Android */
+  svg, svg * {
+    touch-action: manipulation;
   }
 }
 

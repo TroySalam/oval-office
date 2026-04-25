@@ -19,7 +19,7 @@ export default function CityPanel() {
 
   return (
     <div
-      className="fixed right-0 top-0 bottom-0 w-[420px] bg-panel border-l border-panel shadow-2xl z-40 overflow-y-auto"
+      className="fixed right-0 top-0 bottom-0 w-full sm:w-[420px] max-w-full bg-panel border-l border-panel shadow-2xl z-50 overflow-y-auto"
       data-testid="city-panel"
     >
       <div className="p-4 space-y-4">
